@@ -17,11 +17,12 @@ type Post = {
   author: string | null;
 };
 
-
 export default function Home() {
   const [isLogged, setIsLogged] = useState(false);
   const [posts, setPosts] = useState<Post[]>([]);
+  const [country, setCountry] = useState<string | null>(null);
 
+  // 🔹 Fetch posts
   const fetchPosts = async () => {
     const { data } = await supabase
       .from("posts")
@@ -31,6 +32,30 @@ export default function Home() {
     setPosts(data || []);
   };
 
+  // 🔹 Fetch country from profile
+  useEffect(() => {
+    const fetchCountry = async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!user) return;
+
+      const { data } = await supabase
+        .from("profiles")
+        .select("country")
+        .eq("id", user.id)
+        .single();
+
+      if (data?.country) {
+        setCountry(data.country);
+      }
+    };
+
+    fetchCountry();
+  }, []);
+
+  // 🔹 Auth + posts
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
       setIsLogged(!!data.user);
@@ -52,6 +77,16 @@ export default function Home() {
       <Header isLogged={isLogged} />
 
       <div className="p-4 max-w-md mx-auto">
+        {/* ✅ AREA + SLOGAN */}
+        <div className="text-center mt-4 mb-6">
+          {country && (
+            <p className="text-sm text-gray-500 mb-1">{country}</p>
+          )}
+          <p className="text-base font-medium">
+            Scopri gli show di tendenza e cosa guardano gli amici
+          </p>
+        </div>
+
         <SectionCard title="🔥 In tendenza questa settimana">
           <TrendingList />
         </SectionCard>
@@ -65,17 +100,15 @@ export default function Home() {
         {isLogged && <ShareInput onPost={fetchPosts} />}
 
         {posts.map((post) => (
-  <FeedPost
-  key={post.id}
-  postId={post.id}
-  author={post.author ?? "Anonimo"}
-  text={post.text}
-  time={new Date(post.created_at).toLocaleDateString()}
-  isLogged={isLogged}
-/>
-
-))}
-
+          <FeedPost
+            key={post.id}
+            postId={post.id}
+            author={post.author ?? "Anonimo"}
+            text={post.text}
+            time={new Date(post.created_at).toLocaleDateString()}
+            isLogged={isLogged}
+          />
+        ))}
       </div>
     </main>
   );
